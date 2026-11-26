@@ -9,3 +9,4 @@
 - [HW5 — Welford's recurrences and the sampling mean and variance](https://luiggi404.github.io/Statistics-homework/hw5/)
 - [HW6 — Riemann vs Lebesgue integration, and the normal CDF](https://luiggi404.github.io/Statistics-homework/hw6/)
 - [HW7 — Statistical independence and Pearson's χ² test](https://luiggi404.github.io/Statistics-homework/hw7/)
+- [HW8 — Modes of convergence, and Bayesian inference](https://luiggi404.github.io/Statistics-homework/hw8/)
