@@ -10,3 +10,4 @@
 - [HW6 — Riemann vs Lebesgue integration, and the normal CDF](https://luiggi404.github.io/Statistics-homework/hw6/)
 - [HW7 — Statistical independence and Pearson's χ² test](https://luiggi404.github.io/Statistics-homework/hw7/)
 - [HW8 — Modes of convergence, and Bayesian inference](https://luiggi404.github.io/Statistics-homework/hw8/)
+- [HW9 — Correlation and regression](https://luiggi404.github.io/Statistics-homework/hw9/)
