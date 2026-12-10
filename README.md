@@ -1,5 +1,9 @@
 # Statistics Homework
 
+Nine homework assignments for a university Statistics course, published as a static website with GitHub Pages.
+
+Each homework is a self-contained page that explains a topic and works through it, often with examples taken from cryptography and security (elliptic-curve keys, Ethereum addresses, breaking classical ciphers, penetration scores).
+
 🌐 **Sito: https://luiggi404.github.io/Statistics-homework/**
 
 - [HW1 — Private key → public key on an elliptic curve](https://luiggi404.github.io/Statistics-homework/hw1/)
