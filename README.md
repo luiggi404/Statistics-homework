@@ -11,3 +11,4 @@
 - [HW7 — Statistical independence and Pearson's χ² test](https://luiggi404.github.io/Statistics-homework/hw7/)
 - [HW8 — Modes of convergence, and Bayesian inference](https://luiggi404.github.io/Statistics-homework/hw8/)
 - [HW9 — Correlation and regression](https://luiggi404.github.io/Statistics-homework/hw9/)
+- [HW10 — The Poisson process, and regression with a parabola](https://luiggi404.github.io/Statistics-homework/hw10/)

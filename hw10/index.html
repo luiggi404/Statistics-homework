@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HW10 · The Poisson process, and regression with a parabola</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  .legend span.dash::before { height:0; width:16px; border-top:2px dashed var(--c); background:none; border-radius:0; vertical-align:3px; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:12px 0; }
+  .tile { border:1px solid var(--line); border-radius:10px; padding:12px 14px; background:var(--panel); }
+  .tile .lbl { font-size:.78rem; color:var(--fg2); }
+  .tile .v { font-size:1.25rem; font-weight:700; font-variant-numeric:tabular-nums; color:var(--fg); overflow-wrap:anywhere; }
+  .formula { font-family: ui-monospace, Menlo, Consolas, monospace; font-size:.88rem; background:var(--code); padding:10px 14px; border-radius:8px; overflow-x:auto; white-space:pre; line-height:1.75; margin:10px 0; }
+  .formula b { color:var(--s1); }
+  .formula i.o { color:var(--s2); font-style:normal; font-weight:700; }
+  .two { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; }
+  .part { font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; color:var(--s2); font-weight:700; margin:72px 0 -40px; }
+  .proof { border-left:3px solid var(--line); padding:4px 0 4px 14px; margin:12px 0; }
+  .proof > b:first-child { color:var(--fg2); }
+  .qed { float:right; color:var(--muted); }
+  .hide { display:none !important; }
+  textarea { width:100%; min-height:110px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size:.85rem; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:8px; }
+  #lab svg { touch-action:none; user-select:none; -webkit-user-select:none; }
+  table.calc td:nth-child(2) { font-family: ui-monospace, Menlo, Consolas, monospace; font-size:.82rem; color:var(--fg2); }
+  table.calc td:last-child, table.calc td:nth-last-child(2) { text-align:right; font-variant-numeric:tabular-nums; font-weight:600; white-space:nowrap; }
+  table.calc tr.hl td { background:var(--s1-soft); }
+  .frac { font-family: ui-monospace, Menlo, Consolas, monospace; font-size:.8rem; overflow-wrap:anywhere; }
+  table.nt td, table.nt th { text-align:right; font-variant-numeric:tabular-nums; } table.nt td:first-child, table.nt th:first-child { text-align:left; }
+  .rng { display:flex; align-items:center; gap:10px; font-size:.9rem; color:var(--fg2); margin:8px 0; }
+  .rng input { flex:1; }
+</style>
+</head>
+<body>
+<main>
+<p class="crumb"><a href="../">Statistics Homework</a> / HW10</p>
+<h1>HW10 — The Poisson process, and regression with a parabola</h1>
+<p class="sub">Exercise 1: a Poisson process of rate λ simulated three ways, the empirical laws of its arrival times and interarrival times set against the theoretical ones, and the proofs of those theoretical results. Exercise 2: the regression of HW9 redone with a parabola, what happens to the coefficient of determination R², and exactly when it still equals the square of Pearson's r.</p>
+
+<div class="def"><b>What this page is about.</b> Two exercises that share one habit: state a theorem, prove it, and then check it against numbers the theorem did not produce. For the Poisson process, the check is a simulation built only from the defining axioms, so the exponential and gamma laws have to <i>emerge</i> from it rather than being put in. For the parabola, the check is the same least-squares data of HW9, with every identity about R² verified in floating point and again in exact rational arithmetic.</div>
+
+<!-- ======================================================================= -->
+<p class="part">Exercise 1 · The Poisson process</p>
+<h2>1. Definition</h2>
+
+<div class="def"><b>Counting process.</b> N(t), t ≥ 0, counts the events ("arrivals") in [0, t]: integer-valued, N(0) = 0, non-decreasing, right-continuous. Think of connection attempts on a server, alerts raised by an IDS, packets reaching a router.<br>
+<b>Poisson process of rate λ &gt; 0.</b> A counting process with
+<div class="formula">(i)   independent increments:  counts in disjoint intervals are independent random variables
+(ii)  stationary increments:   the law of N(s + h) − N(s) depends only on h
+(iii) P(N(h) = 1) = λh + o(h)
+(iv)  P(N(h) ≥ 2) = o(h)                              (o(h)/h → 0 as h → 0)</div>
+<b>Arrival and interarrival times.</b> The n-th arrival time is S<sub>n</sub> = inf{t : N(t) ≥ n} (S<sub>0</sub> = 0), and the n-th interarrival time is T<sub>n</sub> = S<sub>n</sub> − S<sub>n−1</sub>. Counts and times describe the same random object, linked by
+<div class="formula"><b>{ S<sub>n</sub> ≤ t }  =  { N(t) ≥ n }</b>          "the n-th arrival has happened by t" = "at least n arrivals in [0, t]"</div></div>
+
+<p>The axioms say nothing about exponential or gamma distributions. Those are theorems (§3), and the whole point of the exercise is to see them emerge. The three results to be proved and checked:</p>
+<div class="formula">counts:              N(t) ~ Poisson(λt)                    P(N(t) = n) = e<sup>−λt</sup>(λt)<sup>n</sup>/n!
+interarrival times:  T<sub>1</sub>, T<sub>2</sub>, … i.i.d. Exp(λ)              f(t) = λ e<sup>−λt</sup>,   P(T &gt; t) = e<sup>−λt</sup>
+arrival times:       S<sub>n</sub> ~ Gamma(n, λ)  (Erlang)              f(t) = λ<sup>n</sup> t<sup>n−1</sup> e<sup>−λt</sup> / (n − 1)!</div>
+
+<h2>2. Simulation: three constructions</h2>
+<ul>
+  <li><b>A · Bernoulli slots (from the axioms).</b> Cut time into slots of width dt and let each slot, independently, contain one arrival with probability p = λ·dt and none otherwise. This is axioms (i)–(iv) taken literally at resolution dt: independent, identically distributed slots, one arrival with probability λ·dt, never two. <b>No exponential law is used anywhere</b>, so if the gaps come out exponential, that is evidence for the theorem, not an echo of the code. The price is a discretisation: an arrival in slot j is placed at j·dt, and the construction is exact only in the limit p → 0 (§4.5 measures how small p must be).</li>
+  <li><b>B · Exponential gaps.</b> T<sub>k</sub> = −ln(U<sub>k</sub>)/λ with U<sub>k</sub> uniform on (0, 1) (inverse transform: P(−ln U/λ &gt; t) = P(U &lt; e<sup>−λt</sup>) = e<sup>−λt</sup>), and S<sub>n</sub> = T<sub>1</sub> + … + T<sub>n</sub>. Exact and fast, but it <i>uses</i> the theorem of §3.2 (justified by the converse in §3.4).</li>
+  <li><b>C · Poisson count, then uniform points.</b> Draw N(T) ~ Poisson(λT), then drop that many independent uniform points on [0, T] and sort them. Also exact; it uses the theorems of §3.1 and §3.6. After T, if fewer than K arrivals were produced, it continues with exponential gaps (memorylessness, §3.5).</li>
+</ul>
+<p>Every path is run until it has at least K arrivals <i>and</i> has passed the horizon T, so the first K arrival times of every path are complete and N(t) is known for every t ≤ T. (Running to a fixed number of arrivals, instead of collecting all gaps that happen to fall inside [0, T], avoids a selection bias: long gaps are less likely to fit in a finite window.)</p>
+
+<div class="panel">
+  <div class="controls">
+    <label>Rate λ <input id="p-lambda" type="number" value="2" min="0.1" max="50" step="0.1"></label>
+    <label>Horizon T <input id="p-T" type="number" value="5" min="0.1" max="100" step="0.5"></label>
+    <label>Arrivals K per path <input id="p-K" type="number" value="20" min="1" max="60"></label>
+    <label>Paths M <select id="p-M"><option>500</option><option selected>2000</option><option>5000</option></select></label>
+    <label>Construction <select id="p-method"><option value="bern" selected>A · Bernoulli slots</option><option value="exp">B · exponential gaps</option><option value="unif">C · Poisson + uniform</option></select></label>
+    <label id="p-p-l">Slot probability p = λ·dt <select id="p-p"><option>0.1</option><option>0.01</option><option selected>0.001</option></select></label>
+    <label>Seed <input id="p-seed" type="number" value="9"></label>
+    <button id="p-go">Simulate</button>
+  </div>
+  <p class="note" id="p-status" style="margin:10px 0 0"></p>
+</div>
+<div id="paths"></div>
+<p class="note">Each path is a staircase that jumps by 1 at each arrival. The dashed line is E[N(t)] = λt and the band is λt ± 2√(λt): mean and variance of N(t) grow together, so the paths spread like √t around a line of slope λ.</p>
+
+<!-- ======================================================================= -->
+<h2>3. The theoretical results, with proofs</h2>
+
+<h3>3.1 The counts are Poisson</h3>
+<div class="proof"><b>Theorem 1.</b> For every s, t ≥ 0, N(s + t) − N(s) ~ Poisson(λt).<br>
+<b>Proof (forward equations).</b> By stationarity it suffices to take s = 0. Let P<sub>n</sub>(t) = P(N(t) = n). Split [0, t + h] into [0, t] and (t, t + h]; the counts in the two pieces are independent (axiom i), and the second has the law of N(h) (axiom ii). For n = 0:
+<div class="formula">P<sub>0</sub>(t + h) = P<sub>0</sub>(t) · P(N(h) = 0) = P<sub>0</sub>(t) (1 − λh + o(h))      ⇒   P<sub>0</sub>′(t) = −λ P<sub>0</sub>(t),   P<sub>0</sub>(0) = 1   ⇒   <b>P<sub>0</sub>(t) = e<sup>−λt</sup></b></div>
+For n ≥ 1, N(t + h) = n happens with n arrivals by t and none in the next h, or n − 1 by t and one in h, or n − j by t and j ≥ 2 in h; the last case has probability o(h) by axiom (iv):
+<div class="formula">P<sub>n</sub>(t + h) = P<sub>n</sub>(t)(1 − λh) + P<sub>n−1</sub>(t) λh + o(h)      ⇒   P<sub>n</sub>′(t) = −λ P<sub>n</sub>(t) + λ P<sub>n−1</sub>(t),   P<sub>n</sub>(0) = 0</div>
+Multiplying by e<sup>λt</sup> gives (e<sup>λt</sup>P<sub>n</sub>(t))′ = λ e<sup>λt</sup>P<sub>n−1</sub>(t). If e<sup>λt</sup>P<sub>n−1</sub>(t) = (λt)<sup>n−1</sup>/(n − 1)! (true for n − 1 = 0), integrating from 0 gives e<sup>λt</sup>P<sub>n</sub>(t) = (λt)<sup>n</sup>/n!, and by induction <b>P<sub>n</sub>(t) = e<sup>−λt</sup>(λt)<sup>n</sup>/n!</b> for all n. Consequently E[N(t)] = Var[N(t)] = λt. <span class="qed">∎</span></div>
+
+<div class="proof"><b>Second proof (law of rare events), which is construction A in the limit.</b> Cut [0, t] into m slots of length t/m. By (i)–(iv) the slot counts are independent, each is 1 with probability p<sub>m</sub> = λt/m + o(1/m) and ≥ 2 with probability o(1/m); the chance that <i>any</i> slot has ≥ 2 arrivals is at most m·o(1/m) → 0. So N(t) is, up to an event of vanishing probability, a Binomial(m, p<sub>m</sub>) with m p<sub>m</sub> → λt, and for fixed k
+<div class="formula">C(m, k) p<sub>m</sub><sup>k</sup>(1 − p<sub>m</sub>)<sup>m−k</sup> = [m(m−1)…(m−k+1)/m<sup>k</sup>] · (m p<sub>m</sub>)<sup>k</sup>/k! · (1 − p<sub>m</sub>)<sup>m</sup> · (1 − p<sub>m</sub>)<sup>−k</sup>   →   1 · (λt)<sup>k</sup>/k! · e<sup>−λt</sup> · 1</div>
+Construction A stops at a fixed slot width, so its N(t) is exactly Binomial(⌊t/dt⌋, p); Theorem 1 is the p → 0 limit. <span class="qed">∎</span></div>
+
+<h3>3.2 The interarrival times are i.i.d. exponential</h3>
+<div class="proof"><b>Theorem 2.</b> T<sub>1</sub>, T<sub>2</sub>, … are independent and each has the Exp(λ) law: P(T<sub>k</sub> &gt; t) = e<sup>−λt</sup>.<br>
+<b>Proof.</b> <i>First gap.</i> {T<sub>1</sub> &gt; t} = {S<sub>1</sub> &gt; t} = {N(t) = 0}, so P(T<sub>1</sub> &gt; t) = P<sub>0</sub>(t) = e<sup>−λt</sup>.<br>
+<i>All gaps together.</i> Take 0 &lt; t<sub>1</sub> &lt; t<sub>2</sub> &lt; … &lt; t<sub>n</sub> and small h<sub>1</sub>, …, h<sub>n</sub> &gt; 0 such that the intervals (t<sub>i</sub>, t<sub>i</sub> + h<sub>i</sub>] are disjoint. Up to events of probability o(h<sub>1</sub>⋯h<sub>n</sub>) (two arrivals in one small interval), the event {S<sub>i</sub> ∈ (t<sub>i</sub>, t<sub>i</sub> + h<sub>i</sub>] for i = 1, …, n} says: no arrival in [0, t<sub>1</sub>], exactly one in (t<sub>1</sub>, t<sub>1</sub> + h<sub>1</sub>], none in (t<sub>1</sub> + h<sub>1</sub>, t<sub>2</sub>], exactly one in (t<sub>2</sub>, t<sub>2</sub> + h<sub>2</sub>], … These are counts on disjoint intervals, independent by (i), with probabilities given by Theorem 1:
+<div class="formula">P(…) = e<sup>−λt<sub>1</sub></sup> · λh<sub>1</sub>e<sup>−λh<sub>1</sub></sup> · e<sup>−λ(t<sub>2</sub>−t<sub>1</sub>−h<sub>1</sub>)</sup> · λh<sub>2</sub>e<sup>−λh<sub>2</sub></sup> ⋯ λh<sub>n</sub>e<sup>−λh<sub>n</sub></sup> = λ<sup>n</sup> e<sup>−λ(t<sub>n</sub> + h<sub>n</sub>)</sup> h<sub>1</sub>⋯h<sub>n</sub></div>
+(the exponents telescope). Dividing by h<sub>1</sub>⋯h<sub>n</sub> and letting the h<sub>i</sub> → 0, the joint density of the arrival times is
+<div class="formula"><b>f<sub>S<sub>1</sub>…S<sub>n</sub></sub>(t<sub>1</sub>, …, t<sub>n</sub>) = λ<sup>n</sup> e<sup>−λ t<sub>n</sub></sup></b>         on 0 &lt; t<sub>1</sub> &lt; … &lt; t<sub>n</sub>  (and 0 elsewhere)</div>
+The map (t<sub>1</sub>, …, t<sub>n</sub>) ↦ (τ<sub>1</sub>, …, τ<sub>n</sub>) = (t<sub>1</sub>, t<sub>2</sub> − t<sub>1</sub>, …, t<sub>n</sub> − t<sub>n−1</sub>) is linear and triangular with ones on the diagonal, so its Jacobian is 1; it maps the region 0 &lt; t<sub>1</sub> &lt; … &lt; t<sub>n</sub> onto τ<sub>i</sub> &gt; 0, and t<sub>n</sub> = τ<sub>1</sub> + … + τ<sub>n</sub>. Hence
+<div class="formula">f<sub>T<sub>1</sub>…T<sub>n</sub></sub>(τ<sub>1</sub>, …, τ<sub>n</sub>) = λ<sup>n</sup> e<sup>−λ(τ<sub>1</sub>+…+τ<sub>n</sub>)</sup> = <b>∏<sub>i</sub> λ e<sup>−λτ<sub>i</sub></sup></b>,     τ<sub>i</sub> &gt; 0</div>
+A joint density that factorises into a product of one-variable densities means independence, and each factor is the Exp(λ) density. <span class="qed">∎</span></div>
+<p>So E[T<sub>k</sub>] = 1/λ and Var[T<sub>k</sub>] = 1/λ²: the mean gap is the reciprocal of the rate, and the standard deviation of a gap equals its mean (coefficient of variation 1).</p>
+
+<h3>3.3 The arrival times are gamma (Erlang)</h3>
+<div class="proof"><b>Theorem 3.</b> S<sub>n</sub> ~ Gamma(n, λ): f<sub>S<sub>n</sub></sub>(t) = λ<sup>n</sup>t<sup>n−1</sup>e<sup>−λt</sup>/(n − 1)!, t &gt; 0, with E[S<sub>n</sub>] = n/λ and Var[S<sub>n</sub>] = n/λ².<br>
+<b>Proof 1 (counting identity).</b> By {S<sub>n</sub> ≤ t} = {N(t) ≥ n} and Theorem 1,
+<div class="formula">F<sub>S<sub>n</sub></sub>(t) = P(N(t) ≥ n) = 1 − Σ<sub>k=0</sub><sup>n−1</sup> e<sup>−λt</sup>(λt)<sup>k</sup>/k!
+f<sub>S<sub>n</sub></sub>(t) = Σ<sub>k=0</sub><sup>n−1</sup> [ λe<sup>−λt</sup>(λt)<sup>k</sup>/k!  −  λe<sup>−λt</sup>(λt)<sup>k−1</sup>/(k−1)! ]   (second term absent for k = 0)
+          = λe<sup>−λt</sup>(λt)<sup>n−1</sup>/(n−1)!                                     (the sum telescopes)</div>
+<b>Proof 2 (marginal of the joint density).</b> Integrate λ<sup>n</sup>e<sup>−λt<sub>n</sub></sup> over 0 &lt; t<sub>1</sub> &lt; … &lt; t<sub>n−1</sub> &lt; t<sub>n</sub>: the integrand does not depend on t<sub>1</sub>, …, t<sub>n−1</sub>, and the region they range over is a simplex of volume t<sub>n</sub><sup>n−1</sup>/(n − 1)!.<br>
+<b>Proof 3 (sum of independent exponentials).</b> S<sub>n</sub> = T<sub>1</sub> + … + T<sub>n</sub> with the T<sub>i</sub> i.i.d. Exp(λ), whose moment generating function is E[e<sup>sT</sup>] = ∫λe<sup>−(λ−s)t</sup>dt = λ/(λ − s) for s &lt; λ. By independence E[e<sup>sS<sub>n</sub></sup>] = (λ/(λ − s))<sup>n</sup>, which is the MGF of Gamma(n, λ) (compute ∫e<sup>st</sup>λ<sup>n</sup>t<sup>n−1</sup>e<sup>−λt</sup>/(n−1)! dt = λ<sup>n</sup>/(λ − s)<sup>n</sup>), and an MGF finite near 0 determines the law. Mean and variance add: n/λ and n/λ². <span class="qed">∎</span></div>
+<p>As n grows, the CLT applied to S<sub>n</sub> = ΣT<sub>i</sub> gives S<sub>n</sub> ≈ N(n/λ, n/λ²): the Erlang densities become more symmetric and bell-shaped, with relative spread 1/√n.</p>
+
+<h3>3.4 The converse: i.i.d. exponential gaps give a Poisson process</h3>
+<div class="proof"><b>Theorem 4.</b> If T<sub>1</sub>, T<sub>2</sub>, … are i.i.d. Exp(λ) and N(t) = #{n ≥ 1 : T<sub>1</sub> + … + T<sub>n</sub> ≤ t}, then N(t) ~ Poisson(λt) (and N is a Poisson process). This is what makes construction B legitimate.<br>
+<b>Proof of the marginal.</b> Proof 3 above shows S<sub>n</sub> ~ Gamma(n, λ) using only the i.i.d. exponential gaps. Then {N(t) = n} = {S<sub>n</sub> ≤ t} ∖ {S<sub>n+1</sub> ≤ t}, so
+<div class="formula">P(N(t) = n) = F<sub>S<sub>n</sub></sub>(t) − F<sub>S<sub>n+1</sub></sub>(t) = [1 − Σ<sub>k&lt;n</sub> e<sup>−λt</sup>(λt)<sup>k</sup>/k!] − [1 − Σ<sub>k≤n</sub> e<sup>−λt</sup>(λt)<sup>k</sup>/k!] = e<sup>−λt</sup>(λt)<sup>n</sup>/n!</div>
+Independent and stationary increments follow from memorylessness (§3.5): at any fixed time s, the residual wait until the next arrival is again Exp(λ) and independent of the past, so the process restarted at s is a fresh copy. <span class="qed">∎</span></div>
+
+<h3>3.5 Memorylessness</h3>
+<div class="proof"><b>Theorem 5.</b> P(T &gt; s + t | T &gt; s) = P(T &gt; t) for all s, t ≥ 0 if T ~ Exp(λ); and the exponential is the only continuous law with this property.<br>
+<b>Proof.</b> P(T &gt; s + t)/P(T &gt; s) = e<sup>−λ(s+t)</sup>/e<sup>−λs</sup> = e<sup>−λt</sup>. Conversely, if G(t) = P(T &gt; t) satisfies G(s + t) = G(s)G(t), then G(m/k) = G(1/k)<sup>m</sup> and G(1) = G(1/k)<sup>k</sup>, so G(q) = G(1)<sup>q</sup> for every rational q &gt; 0; G is monotone, so G(t) = G(1)<sup>t</sup> = e<sup>−λt</sup> with λ = −ln G(1). <span class="qed">∎</span></div>
+<p>For an attacker probing a server at Poisson times, "it has been quiet for an hour" carries no information about when the next probe comes. This is also why the gap that <i>contains</i> a fixed inspection time has mean 2/λ, not 1/λ (inspection paradox): it is the sum of an Exp(λ) backward and an Exp(λ) forward wait, and is a length-biased pick among the gaps.</p>
+
+<h3>3.6 Given the number of arrivals, the times are uniform</h3>
+<div class="proof"><b>Theorem 6.</b> Conditional on N(T) = n, the arrival times (S<sub>1</sub>, …, S<sub>n</sub>) have the law of the order statistics of n i.i.d. Uniform(0, T) variables. In particular S<sub>k</sub>/T | N(T) = n ~ Beta(k, n − k + 1), with mean k/(n + 1).<br>
+<b>Proof.</b> {N(T) = n} with S<sub>i</sub> near t<sub>i</sub> means the first n arrivals are at t<sub>1</sub> &lt; … &lt; t<sub>n</sub> ≤ T and the (n + 1)-th is after T. Using the joint density of §3.2 and P(no arrival in (t<sub>n</sub>, T]) = e<sup>−λ(T−t<sub>n</sub>)</sup>:
+<div class="formula">f(t<sub>1</sub>, …, t<sub>n</sub> | N(T) = n) = λ<sup>n</sup>e<sup>−λt<sub>n</sub></sup> · e<sup>−λ(T−t<sub>n</sub>)</sup> / ( e<sup>−λT</sup>(λT)<sup>n</sup>/n! ) = <b>n!/T<sup>n</sup></b>,      0 &lt; t<sub>1</sub> &lt; … &lt; t<sub>n</sub> &lt; T</div>
+and n!/T<sup>n</sup> on the ordered region is exactly the density of n sorted uniforms (n! orderings, each with density 1/T<sup>n</sup>). The k-th order statistic of n uniforms on (0, 1) has density n!/((k−1)!(n−k)!) u<sup>k−1</sup>(1 − u)<sup>n−k</sup>, the Beta(k, n − k + 1) density. <span class="qed">∎</span></div>
+<p>Note that λ has disappeared: once you know how many arrivals there were, the rate carries no further information about where they are. This is construction C.</p>
+
+<!-- ======================================================================= -->
+<h2>4. Empirical vs theoretical distributions</h2>
+
+<h3>4.1 The counts N(t)</h3>
+<div class="rng"><span>t =</span><input id="c-t" type="range" min="1" max="100" value="100"><b id="c-tval"></b></div>
+<div id="counts"></div>
+<div class="tiles" id="c-tiles"></div>
+<p class="note" id="c-note"></p>
+
+<h3>4.2 The interarrival times</h3>
+<p>All gaps T<sub>1</sub>, …, T<sub>K</sub> of all M paths are pooled (M·K values) and compared with the Exp(λ) law; then each T<sub>k</sub> is checked separately, to see that they are <i>identically</i> distributed, and consecutive gaps are correlated, to see that they are <i>independent</i> (at least uncorrelated). The Kolmogorov–Smirnov distance D = sup<sub>t</sub> |F<sub>n</sub>(t) − F(t)| between the empirical and the theoretical CDF is reported with its p-value (Kolmogorov's limit law with Stephens' small-sample correction).</p>
+<div class="two"><div id="g-hist"></div><div id="g-ecdf"></div></div>
+<div class="tiles" id="g-tiles"></div>
+<div class="scroll"><table class="nt" id="g-table"></table></div>
+<h3>4.3 Memorylessness, seen in the data</h3>
+<div id="memo"></div>
+<p class="note" id="memo-note"></p>
+
+<h3>4.4 The arrival times S<sub>k</sub></h3>
+<div class="controls"><label>k <select id="s-k"></select></label></div>
+<div class="two"><div id="s-hist"></div><div id="s-all"></div></div>
+<div class="scroll"><table class="nt" id="s-table"></table></div>
+<p class="note" id="s-note"></p>
+
+<h3>4.5 Given N(T) = n: uniform order statistics</h3>
+<div class="controls"><label>condition on N(T) = <select id="u-n"></select></label></div>
+<div class="two"><div id="u-hist"></div><div id="u-mean"></div></div>
+<div class="scroll"><table class="nt" id="u-table"></table></div>
+<p class="note" id="u-note"></p>
+
+<h3>4.6 How small must the slots be? (construction A)</h3>
+<p>Construction A produces geometric gaps: an arrival waits G slots with P(G = j) = (1 − p)<sup>j−1</sup>p, so T = G·dt has mean dt/p = 1/λ <i>exactly</i>, variance (1 − p)/λ², and CDF 1 − (1 − p)<sup>⌊λt/p⌋</sup>. The exponential CDF is 1 − e<sup>−λt</sup>. The largest gap between them is just below the first slot boundary, where the geometric CDF is still 0 and the exponential one is 1 − e<sup>−p</sup> ≈ p. So <b>D ≈ p</b>, and with N pooled gaps the KS test notices the discretisation as soon as √N·p is above about 1.36 (the 5% critical value). The table runs the same experiment at three slot sizes and with constructions B and C.</p>
+<div class="panel"><div class="controls"><button id="d-go">Run the comparison</button><span class="note" id="d-status"></span></div></div>
+<div style="overflow-x:auto"><table class="nt" id="d-table"></table></div>
+<p class="note" id="d-note"></p>
+
+<!-- ======================================================================= -->
+<p class="part">Exercise 2 · Regression with a parabola</p>
+<h2>5. The least-squares parabola</h2>
+<p>HW9 fitted y = a + bx. Now the model is</p>
+<div class="formula"><b>y = a + b x + c x²</b>            SSE(a, b, c) = Σ<sub>i</sub> (y<sub>i</sub> − a − b x<sub>i</sub> − c x<sub>i</sub>²)²   →   min</div>
+<p>The curve is not a line, but the model is still <i>linear in the parameters</i> a, b, c, which is all least squares needs: x² is just a second regressor, z = x². Everything below works the same way for any polynomial degree, or for any fixed functions of x.</p>
+
+<h3>5.1 Normal equations</h3>
+<p>Setting the three partial derivatives to zero:</p>
+<div class="formula">∂SSE/∂a = 0   ⇔   n a     + b Σx<sub>i</sub>   + c Σx<sub>i</sub>²  = Σy<sub>i</sub>
+∂SSE/∂b = 0   ⇔   a Σx<sub>i</sub>  + b Σx<sub>i</sub>²  + c Σx<sub>i</sub>³  = Σx<sub>i</sub>y<sub>i</sub>
+∂SSE/∂c = 0   ⇔   a Σx<sub>i</sub>² + b Σx<sub>i</sub>³  + c Σx<sub>i</sub>⁴  = Σx<sub>i</sub>²y<sub>i</sub>
+
+matrix form:  <b>XᵀX β = Xᵀy</b>,    X = [ 1  x  x² ] (n × 3),   β = (a, b, c)ᵀ</div>
+<p>The first equation gives a = ȳ − b x̄ − c z̄: the fitted plane ŷ = a + bx + cz passes through the centroid (x̄, z̄, ȳ). The parabola itself does <i>not</i> in general pass through (x̄, ȳ), because z̄ = mean of x² is not x̄² (their difference is the variance of x). Substituting it into the other two leaves a 2 × 2 system in centred sums, with S<sub>ab</sub> = Σ(a<sub>i</sub> − ā)(b<sub>i</sub> − b̄) and z = x²:</p>
+<div class="formula">S<sub>xx</sub> b + S<sub>xz</sub> c = S<sub>xy</sub>                 <b>c = (S<sub>xx</sub>S<sub>zy</sub> − S<sub>xz</sub>S<sub>xy</sub>) / (S<sub>xx</sub>S<sub>zz</sub> − S<sub>xz</sub>²)</b>
+S<sub>xz</sub> b + S<sub>zz</sub> c = S<sub>zy</sub>                 <b>b = (S<sub>zz</sub>S<sub>xy</sub> − S<sub>xz</sub>S<sub>zy</sub>) / (S<sub>xx</sub>S<sub>zz</sub> − S<sub>xz</sub>²)</b>,     a = ȳ − b x̄ − c z̄</div>
+<p>If S<sub>xz</sub> = 0 (x and x² uncorrelated in the sample, e.g. x symmetric about 0) the system decouples and b is the HW9 slope S<sub>xy</sub>/S<sub>xx</sub>: adding x² does not change the linear coefficient. In general it does.</p>
+
+<div class="proof"><b>Theorem 7 (existence and uniqueness).</b> The parabola of least squares is unique if and only if the x<sub>i</sub> take at least 3 distinct values.<br>
+<b>Proof.</b> SSE(β) = ‖y − Xβ‖² has Hessian 2XᵀX. For v ≠ 0, vᵀXᵀXv = ‖Xv‖² ≥ 0, and Xv = 0 means v<sub>0</sub> + v<sub>1</sub>x<sub>i</sub> + v<sub>2</sub>x<sub>i</sub>² = 0 for every i: a nonzero polynomial of degree ≤ 2 vanishing at every x<sub>i</sub>. Such a polynomial has at most 2 roots, so this is impossible with 3 or more distinct x<sub>i</sub>; then XᵀX is positive definite, SSE strictly convex, and the stationary point β = (XᵀX)<sup>−1</sup>Xᵀy is the unique minimum. With only 2 distinct values u ≠ v, the polynomial (x − u)(x − v) vanishes on all the data, XᵀX is singular, and infinitely many parabolas fit equally well (adding any multiple of (x − u)(x − v) changes nothing at the data points). Equivalently, the denominator S<sub>xx</sub>S<sub>zz</sub> − S<sub>xz</sub>² is zero exactly when x² is an affine function of x on the data. <span class="qed">∎</span></div>
+<p><b>A numerical caution.</b> With raw powers, x and x² are often almost collinear (on the cars data, x ∈ [4, 25], their correlation is about 0.98), so XᵀX is badly conditioned and solving the raw normal equations in floating point loses digits. The page solves in the centred variable u = x − x̄, where u and u² are far less correlated, and converts back; the fitted values are identical because {1, x, x²} and {1, u, u²} span the same space.</p>
+
+<!-- ======================================================================= -->
+<h2>6. The coefficient of determination</h2>
+<p>With ŷ<sub>i</sub> the fitted values and e<sub>i</sub> = y<sub>i</sub> − ŷ<sub>i</sub> the residuals, define SST = Σ(y<sub>i</sub> − ȳ)², SSR = Σ(ŷ<sub>i</sub> − ȳ)², SSE = Σe<sub>i</sub>². There are three natural definitions of "the share of the variability of y explained by the model", and the theorem is that they coincide:</p>
+<div class="formula">R² = 1 − SSE/SST          R² = SSR/SST          R² = r(y, ŷ)²   (squared Pearson correlation between data and fit)</div>
+
+<div class="proof"><b>Theorem 8.</b> For any least-squares fit that contains an intercept (line, parabola, any polynomial, any set of regressors), SST = SSR + SSE, hence the first two definitions agree and 0 ≤ R² ≤ 1.<br>
+<b>Proof.</b> The normal equations say Σe<sub>i</sub> = 0, Σe<sub>i</sub>x<sub>i</sub> = 0 and Σe<sub>i</sub>x<sub>i</sub>² = 0: the residual vector is orthogonal to every column of X. Since Σe<sub>i</sub> = 0, the fitted values have mean ȳ, and ŷ − ȳ = b(x − x̄) + c(z − z̄) is a combination of the columns, so Σ(ŷ<sub>i</sub> − ȳ)e<sub>i</sub> = 0. Then
+<div class="formula">SST = Σ((ŷ<sub>i</sub> − ȳ) + e<sub>i</sub>)² = Σ(ŷ<sub>i</sub> − ȳ)² + 2Σ(ŷ<sub>i</sub> − ȳ)e<sub>i</sub> + Σe<sub>i</sub>² = SSR + 0 + SSE</div>
+Geometrically ŷ is the orthogonal projection of y onto span{1, x, x²} and this is Pythagoras. <span class="qed">∎</span></div>
+
+<div class="proof"><b>Theorem 9 (R² is always a squared correlation).</b> Under the same hypothesis, <b>R² = r(y, ŷ)²</b>. The number R = r(y, ŷ) ≥ 0 is called the multiple correlation coefficient.<br>
+<b>Proof.</b> Because ŷ has mean ȳ and e ⟂ (ŷ − ȳ),
+<div class="formula">Σ(y<sub>i</sub> − ȳ)(ŷ<sub>i</sub> − ȳ) = Σ((ŷ<sub>i</sub> − ȳ) + e<sub>i</sub>)(ŷ<sub>i</sub> − ȳ) = SSR
+r(y, ŷ) = SSR / √(SST · SSR) = √(SSR/SST)      ⇒      r(y, ŷ)² = SSR/SST = R²</div>
+Moreover ŷ is the combination of 1, x, x² that maximises the correlation with y (the projection makes the smallest angle with y among all vectors of the subspace), so R is the largest correlation y can have with any parabola in x. <span class="qed">∎</span></div>
+
+<p><b>The linear case as a corollary.</b> For the line, ŷ = a + bx is an affine function of x, and Pearson's r is invariant under affine maps up to sign: r(y, a + bx) = sign(b)·r(x, y). So Theorem 9 gives R²<sub>line</sub> = r(x, y)², the result of HW9. For the parabola, ŷ = a + bx + cx² is <i>not</i> an affine function of x (unless c = 0), and that single fact is where the two cases separate.</p>
+<p><b>Without an intercept</b> none of this holds: Σe<sub>i</sub> ≠ 0 in general, SST ≠ SSR + SSE, 1 − SSE/SST can be negative, and software that fits through the origin reports an "uncentred" R² = 1 − SSE/Σy<sub>i</sub>² that is not comparable with the others.</p>
+
+<!-- ======================================================================= -->
+<h2>7. What changes with respect to the line</h2>
+
+<h3>7.1 R² can only go up, and by exactly how much</h3>
+<div class="proof"><b>Theorem 10.</b> Let r = r(x, y), z = x², and let r<sub>yz·x</sub> be the partial correlation of y and z given x, i.e. the correlation between the residuals of y regressed on x and the residuals of z regressed on x. Then
+<div class="formula"><b>R²<sub>parabola</sub> = r² + (1 − r²) · r<sub>yz·x</sub>²</b>            r<sub>yz·x</sub> = (r<sub>yz</sub> − r<sub>yx</sub>r<sub>xz</sub>) / √((1 − r<sub>yx</sub>²)(1 − r<sub>xz</sub>²))
+
+equivalently   R²<sub>parabola</sub> = (r<sub>yx</sub>² + r<sub>yz</sub>² − 2 r<sub>yx</sub> r<sub>yz</sub> r<sub>xz</sub>) / (1 − r<sub>xz</sub>²)</div>
+<b>Proof.</b> Let z̃ be the residual of z after regressing it on {1, x}. Then span{1, x, z} = span{1, x} ⊕ span{z̃}, and the two pieces are orthogonal, so the projection of y onto the big space is the sum of the projections onto the pieces: ŷ<sub>par</sub> = ŷ<sub>line</sub> + (projection onto z̃). Since ŷ<sub>line</sub> ⟂ z̃, projecting y or projecting the line residual e<sub>line</sub> onto z̃ is the same, and
+<div class="formula">SSE<sub>par</sub> = ‖e<sub>line</sub>‖² − (e<sub>line</sub>·z̃)²/‖z̃‖² = SSE<sub>line</sub> · (1 − corr(e<sub>line</sub>, z̃)²) = SSE<sub>line</sub> · (1 − r<sub>yz·x</sub>²)</div>
+(both vectors have mean zero, so the ratio is a squared correlation, and it is the partial correlation by definition). Dividing by SST: 1 − R²<sub>par</sub> = (1 − r²)(1 − r<sub>yz·x</sub>²), which rearranges to the first formula. For the second, write e<sub>line</sub>·z̃ = S<sub>yz</sub> − S<sub>xy</sub>S<sub>xz</sub>/S<sub>xx</sub>, ‖e<sub>line</sub>‖² = S<sub>yy</sub>(1 − r<sub>yx</sub>²) and ‖z̃‖² = S<sub>zz</sub>(1 − r<sub>xz</sub>²); dividing gives the expression of r<sub>yz·x</sub> in pairwise correlations, and substituting it into r² + (1 − r²)r<sub>yz·x</sub>² and putting everything over 1 − r<sub>xz</sub>² gives the second form. The same computation shows c = (e<sub>line</sub>·z̃)/‖z̃‖² (Frisch–Waugh–Lovell). <span class="qed">∎</span></div>
+<p>So R²<sub>parabola</sub> ≥ r² always (the parabola family contains every line, and least squares over a bigger family cannot do worse), and the gain is (1 − r²)·r<sub>yz·x</sub>²: the fraction of the variance the line left unexplained, times the squared correlation of that leftover with the part of x² that is not already a linear function of x.</p>
+
+<h3>7.2 R² is no longer a correlation between x and y</h3>
+<p>For the line, R² = r(x, y)² is a property of the pair (x, y): symmetric, and the same whichever variable is called x. For the parabola:</p>
+<ul>
+  <li><b>It is not symmetric.</b> The parabola of y on x and the parabola of x on y (x = a′ + b′y + c′y²) are different models with different R². On the symmetric parabola y = x² of HW9, R² is 1 for y on x and 0 for x on y (each y value corresponds to two opposite x values, and the best parabola in y predicts their mean). The lab shows both.</li>
+  <li><b>It is a correlation between y and the fitted values</b> (Theorem 9), and ŷ depends on the model, so R² describes <i>the model</i> as much as the data.</li>
+  <li><b>It is invariant under affine changes of x</b> (x ↦ αx + β with α ≠ 0) and of y, because span{1, αx + β, (αx + β)²} = span{1, x, x²}. But r(y, x²) is <i>not</i>: shifting x changes x² into x² + 2βx + β², so "how correlated y is with x²" depends on where the origin of x is and is not a measure of curvature. The partial correlation r<sub>yz·x</sub> is shift-invariant (the residual of x² on {1, x} does not change), which is why it is the right measure of what the quadratic term adds.</li>
+  <li><b>A big R² does not certify the model, and a zero r does not mean no relation.</b> y = x² on a symmetric grid has r = 0 and R²<sub>parabola</sub> = 1. Anscombe II has r² = 0.666 like the other three sets, and R²<sub>parabola</sub> = 0.9999995: it is a parabola. Anscombe I also gains a little R² from the parabola, but only by fitting noise.</li>
+</ul>
+
+<h3>7.3 R² always rises: adjusted R² and the F test</h3>
+<p>Because R²<sub>parabola</sub> ≥ r² even when the true relation is a straight line, a larger R² alone is no reason to prefer the parabola. Two standard corrections:</p>
+<div class="formula">adjusted R²:   R̄² = 1 − [SSE/(n − p − 1)] / [SST/(n − 1)]        p = number of regressors (1 for the line, 2 for the parabola)
+partial F:     F = (SSE<sub>line</sub> − SSE<sub>par</sub>) / (SSE<sub>par</sub>/(n − 3))       ~ F(1, n − 3) if c = 0 and the errors are i.i.d. normal</div>
+<div class="proof"><b>Theorem 11.</b> (a) R̄²<sub>par</sub> &gt; R̄²<sub>line</sub> if and only if F &gt; 1. (b) If the true model is a line with i.i.d. N(0, σ²) errors, the relative gain G = (R²<sub>par</sub> − r²)/(1 − r²) = (SSE<sub>line</sub> − SSE<sub>par</sub>)/SSE<sub>line</sub> has the Beta(1/2, (n − 3)/2) law, so E[G] = 1/(n − 2) &gt; 0.<br>
+<b>Proof.</b> (a) R̄²<sub>par</sub> &gt; R̄²<sub>line</sub> ⇔ SSE<sub>par</sub>/(n − 3) &lt; SSE<sub>line</sub>/(n − 2) ⇔ SSE<sub>line</sub>/SSE<sub>par</sub> &gt; (n − 2)/(n − 3) ⇔ 1 + F/(n − 3) &gt; 1 + 1/(n − 3) ⇔ F &gt; 1. (b) If y = α + βx + ε, the line residual is e<sub>line</sub> = Pε where P projects onto the (n − 2)-dimensional complement of span{1, x}. Split that complement into the line spanned by z̃ and its (n − 3)-dimensional remainder: SSE<sub>line</sub> − SSE<sub>par</sub> = ‖projection of ε on z̃‖² = σ²χ²<sub>1</sub>, SSE<sub>par</sub> = σ²χ²<sub>n−3</sub>, and the two are independent (orthogonal projections of a spherical normal vector). A ratio χ²<sub>1</sub>/(χ²<sub>1</sub> + χ²<sub>n−3</sub>) of independent chi-squares is Beta(1/2, (n − 3)/2), with mean (1/2)/((n − 2)/2). <span class="qed">∎</span></div>
+<p>So R̄² prefers the parabola exactly when the F statistic exceeds 1 (a much weaker requirement than significance at 5%, which needs F &gt; 4 or so), and even with no curvature at all the parabola is expected to recover 1/(n − 2) of the variance the line left over. §10 simulates this.</p>
+
+<!-- ======================================================================= -->
+<h2>8. When does R² coincide with the square of Pearson's r?</h2>
+<p>There are two Pearson coefficients one could mean, and the answer is different for each.</p>
+<div class="proof"><b>Theorem 12.</b> (a) <b>Always:</b> R²<sub>parabola</sub> = r(y, ŷ)², the squared correlation between the data and the fitted parabola (Theorem 9).<br>
+(b) <b>Against r(x, y):</b> R²<sub>parabola</sub> = r(x, y)² if and only if any one of the following equivalent conditions holds:
+<div class="formula">(1) the least-squares parabola is a line:  ĉ = 0
+(2) the partial correlation vanishes:      r<sub>yz·x</sub> = 0,  i.e.  r(y, x²) = r(y, x) · r(x, x²)
+(3) the line's residuals are orthogonal to x²:   Σ e<sub>line,i</sub> x<sub>i</sub>² = 0
+(4) r(x, y)² = 1 (data exactly on a line), or the x<sub>i</sub> take only 2 distinct values (x² is affine in x on the data)</div>
+where (4) lists the cases in which (1)–(3) hold trivially.<br>
+<b>Proof.</b> By Theorem 10, R²<sub>par</sub> − r² = (1 − r²) r<sub>yz·x</sub>². If r² = 1 both sides are 1. If r² &lt; 1, equality holds iff r<sub>yz·x</sub> = 0, iff e<sub>line</sub>·z̃ = 0, iff ĉ = (e<sub>line</sub>·z̃)/‖z̃‖² = 0 (when z̃ ≠ 0). Since e<sub>line</sub> ⟂ 1 and e<sub>line</sub> ⟂ x, e<sub>line</sub>·z̃ = e<sub>line</sub>·z = Σe<sub>line,i</sub>x<sub>i</sub>², which gives (3); writing r<sub>yz·x</sub> through pairwise correlations gives (2). When x takes only 2 values, z̃ = 0, span{1, x, x²} = span{1, x} on the data, so every least-squares parabola has the same fitted values as the line, and R² = r². <span class="qed">∎</span></div>
+<p><b>How often does it happen?</b> Outside the trivial cases, condition (3) is one linear equation in the y<sub>i</sub>: the data sets satisfying it form a hyperplane, a set of measure zero. With continuous noise, P(R²<sub>par</sub> = r²) = 0, so in practice R²<sub>par</sub> &gt; r² strictly. The lab includes a dataset built to sit exactly on that hyperplane: y = 2x plus a cubic wiggle (−1, 2, 0, −2, 1) on x = 0, …, 4, which is orthogonal to 1, x and x² (it is the degree-3 orthogonal polynomial on 5 equally spaced points). There ĉ = 0 and R²<sub>par</sub> = r² &lt; 1 exactly, as the rational check confirms.</p>
+<p><b>Two more coincidences.</b> R²<sub>par</sub> = r(y, x²)² iff the least-squares b̂ is 0 (the symmetric parabola: r(y, x²) = 1, r(x, y) = 0). And if x and x² are uncorrelated in the sample (r<sub>xz</sub> = 0, e.g. x symmetric about 0), the formula of Theorem 10 collapses to <b>R² = r(x, y)² + r(x², y)²</b>: orthogonal regressors contribute their squared correlations additively, Pythagoras again.</p>
+
+<!-- ======================================================================= -->
+<h2>9. Lab: line vs parabola on any dataset</h2>
+<div class="panel">
+  <div class="controls">
+    <label>Dataset <select id="ds">
+      <option value="cars" selected>Stopping distance of cars (R: cars)</option>
+      <option value="ans1">Anscombe I</option><option value="ans2">Anscombe II</option><option value="ans3">Anscombe III</option><option value="ans4">Anscombe IV</option>
+      <option value="line">Exact line y = 2x + 1</option>
+      <option value="parab">Symmetric parabola y = x²</option>
+      <option value="wiggle">Line + cubic wiggle (ĉ = 0 exactly)</option>
+      <option value="synth">Synthetic: y = 2 + 1.5x + c·x² + noise</option>
+      <option value="custom">Your own data (paste)</option>
+    </select></label>
+    <span id="syn-ctl" class="controls hide">
+      <label>n <input id="syn-n" type="number" value="40" min="4" max="2000"></label>
+      <label>curvature c <input id="syn-c" type="number" value="0.1" step="0.05"></label>
+      <label>noise σ <input id="syn-s" type="number" value="3" min="0" step="0.5"></label>
+      <label>Seed <input id="syn-seed" type="number" value="9"></label>
+    </span>
+    <button id="ds-reset" class="ghost">Reset points</button>
+  </div>
+  <div id="custom-ctl" class="hide" style="margin-top:12px">
+    <textarea id="csv">x,y
+1,2.1
+2,3.9
+3,7.2
+4,11.8
+5,18.1
+6,26.2</textarea>
+    <div class="controls" style="margin-top:8px">
+      <label style="flex-direction:row;align-items:center;gap:6px"><input id="csv-h" type="checkbox" checked> first line is a header</label>
+      <button id="csv-go">Use this data</button>
+    </div>
+    <p class="note">Two numeric columns separated by comma, semicolon, tab or spaces. Numbers are read as exact decimals.</p>
+  </div>
+  <p class="note" id="ds-about" style="margin:10px 0 0"></p>
+  <p class="note" id="status" style="margin:4px 0 0"></p>
+</div>
+<p><b>The scatter is editable</b>: click (tap) on empty space to add a point, drag a point to move it, double-click (or long-press) a point to delete it.</p>
+<div id="lab"></div>
+<div class="tiles" id="lab-tiles"></div>
+
+<h3>9.1 The computation, side by side</h3>
+<div style="overflow-x:auto"><table class="calc" id="calc"></table></div>
+
+<h3>9.2 Verification in exact arithmetic</h3>
+<p>As in HW9, the data are finite decimals, hence rationals, and so is every R² on this page. Rescaling x and y to integers (R² is scale-invariant) and writing K<sub>ab</sub> = nΣab − ΣaΣb, all five routes to R²<sub>parabola</sub> are evaluated with arbitrary-precision integers and compared for <i>exact</i> equality: from SSR via the normal equations, from the residuals one by one, from r(y, ŷ)², from the three pairwise correlations, and from r² + (1 − r²)r<sub>yz·x</sub>². The residual identities Σe = Σex = Σex² = 0 and SST = SSR + SSE are checked as integer equations.</p>
+<div id="verify"></div>
+
+<h3>9.3 Residuals</h3>
+<div class="two"><div id="res-lin"></div><div id="res-quad"></div></div>
+<p class="note" id="res-note"></p>
+
+<!-- ======================================================================= -->
+<h2>10. Simulation: what the parabola adds when the truth is (or is not) a line</h2>
+<p>Fixed design x<sub>i</sub> equally spaced on [0, 10], data y<sub>i</sub> = 2 + 1.5x<sub>i</sub> + c·x<sub>i</sub>² + σε<sub>i</sub> with ε<sub>i</sub> ~ N(0, 1), repeated M times. With c = 0 the true model is a line, and Theorem 11 predicts the law of the relative gain G exactly; with c ≠ 0 the gain is real and the F test should detect it.</p>
+<div class="panel"><div class="controls">
+  <label>n <select id="m-n"><option>8</option><option selected>20</option><option>50</option><option>200</option></select></label>
+  <label>curvature c <input id="m-c" type="number" value="0" step="0.02"></label>
+  <label>noise σ <input id="m-s" type="number" value="3" min="0.1" step="0.5"></label>
+  <label>Samples M <select id="m-M"><option>1000</option><option selected>4000</option></select></label>
+  <label>Seed <input id="m-seed" type="number" value="9"></label>
+  <button id="m-go">Simulate</button>
+</div></div>
+<div class="two"><div id="m-hist"></div><div id="m-r2"></div></div>
+<div class="tiles" id="m-tiles"></div>
+<p class="note" id="m-note"></p>
+
+<h2>11. Summary</h2>
+<div style="overflow-x:auto">
+<table>
+  <thead><tr><th></th><th>Statement</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td><b>Counts</b></td><td>N(t) ~ Poisson(λt), mean = variance = λt</td><td>forward equations; binomial limit of Bernoulli slots</td></tr>
+    <tr><td><b>Gaps</b></td><td>T<sub>k</sub> i.i.d. Exp(λ), mean 1/λ, memoryless</td><td>joint density λ<sup>n</sup>e<sup>−λt<sub>n</sub></sup> factorises after a unit-Jacobian change of variables</td></tr>
+    <tr><td><b>Arrival times</b></td><td>S<sub>n</sub> ~ Gamma(n, λ), mean n/λ, variance n/λ²</td><td>{S<sub>n</sub> ≤ t} = {N(t) ≥ n} and a telescoping sum; or MGF (λ/(λ − s))<sup>n</sup></td></tr>
+    <tr><td><b>Given N(T) = n</b></td><td>arrivals = sorted uniforms on [0, T]; S<sub>k</sub>/T ~ Beta(k, n − k + 1)</td><td>conditional density n!/T<sup>n</sup>, free of λ</td></tr>
+    <tr><td><b>Parabola</b></td><td>unique iff ≥ 3 distinct x; c = (S<sub>xx</sub>S<sub>zy</sub> − S<sub>xz</sub>S<sub>xy</sub>)/(S<sub>xx</sub>S<sub>zz</sub> − S<sub>xz</sub>²)</td><td>XᵀX positive definite ⇔ no degree-2 polynomial vanishes on the data</td></tr>
+    <tr><td><b>R², always</b></td><td>1 − SSE/SST = SSR/SST = r(y, ŷ)²</td><td>residuals ⟂ fitted values (needs an intercept)</td></tr>
+    <tr><td><b>R², line</b></td><td>= r(x, y)²</td><td>ŷ is affine in x</td></tr>
+    <tr><td><b>R², parabola</b></td><td>= r² + (1 − r²)r<sub>yz·x</sub>² ≥ r²; not symmetric in x, y</td><td>orthogonal decomposition span{1, x} ⊕ span{z̃}</td></tr>
+    <tr><td><b>R²<sub>par</sub> = r(x, y)²</b></td><td>iff ĉ = 0 ⇔ Σe<sub>line</sub>x² = 0 ⇔ r<sub>yz·x</sub> = 0 (or |r| = 1, or 2 distinct x)</td><td>a measure-zero event for noisy data</td></tr>
+    <tr><td><b>Overfitting</b></td><td>under a true line, E[(R²<sub>par</sub> − r²)/(1 − r²)] = 1/(n − 2); R̄² rises iff F &gt; 1</td><td>Beta(1/2, (n − 3)/2) from independent χ²</td></tr>
+  </tbody>
+</table>
+</div>
+
+<footer><a href="../hw9/">← HW9</a> · <a href="../">All homework</a> · Seeded xoshiro128** simulations, exact BigInt rational arithmetic, everything computed client-side.</footer>
+</main>
+<script src="../hw4/sim.js"></script>
+<script src="../hw4/plot.js"></script>
+<script src="../hw7/indep.js"></script>
+<script src="../hw9/data.js"></script>
+<script src="./spec.js"></script>
+<script src="./pois.js"></script>
+<script src="./quad.js"></script>
+<script src="./page.js"></script>
+</body>
+</html>
