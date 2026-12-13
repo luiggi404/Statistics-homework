@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HW11 · GBM and Ornstein–Uhlenbeck, the Poisson limit of the multinomial, Markov and Chebyshev</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  .legend span.dash::before { height:0; width:16px; border-top:2px dashed var(--c); background:none; border-radius:0; vertical-align:3px; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:12px 0; }
+  .tile { border:1px solid var(--line); border-radius:10px; padding:12px 14px; background:var(--panel); }
+  .tile .lbl { font-size:.78rem; color:var(--fg2); }
+  .tile .v { font-size:1.25rem; font-weight:700; font-variant-numeric:tabular-nums; color:var(--fg); overflow-wrap:anywhere; }
+  .formula { font-family: ui-monospace, Menlo, Consolas, monospace; font-size:.88rem; background:var(--code); padding:10px 14px; border-radius:8px; overflow-x:auto; white-space:pre; line-height:1.75; margin:10px 0; }
+  .formula b { color:var(--s1); }
+  .two { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; }
+  .three { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
+  .part { font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; color:var(--s2); font-weight:700; margin:72px 0 -40px; }
+  .proof { border-left:3px solid var(--line); padding:4px 0 4px 14px; margin:12px 0; }
+  .proof > b:first-child { color:var(--fg2); }
+  .qed { float:right; color:var(--muted); }
+  .hide { display:none !important; }
+  table.nt td, table.nt th { text-align:right; font-variant-numeric:tabular-nums; } table.nt td:first-child, table.nt th:first-child { text-align:left; }
+  .controls fieldset { border:1px solid var(--line); border-radius:8px; padding:6px 10px 10px; display:flex; flex-wrap:wrap; gap:10px 14px; align-items:end; margin:0; }
+  .controls legend { font-size:.78rem; color:var(--fg2); padding:0 4px; }
+  .controls input[type=number] { width:80px; }
+</style>
+</head>
+<body>
+<main>
+<p class="crumb"><a href="../">Statistics Homework</a> / HW11</p>
+<h1>HW11 — Drift and mean reversion, the Poisson limit of the multinomial, and Markov's and Chebyshev's inequalities</h1>
+<p class="sub">The HW10 simulation loop turned into a simulator of stochastic differential equations: geometric Brownian motion and the Ornstein–Uhlenbeck process driven by the same random shocks, with their exact laws derived and compared path by path. Then a proof that the multinomial with cell probabilities λ<sub>i</sub>/n converges to independent Poisson laws, with the exact distance computed for every n. Finally Markov's and Chebyshev's inequalities, proved for discrete and continuous laws and set against exact tails.</p>
+
+<div class="def"><b>What this page is about.</b> Three topics that all ask the same question: what does a random quantity do when we only control a few of its features? Exercise 1 fixes the shocks and changes how the process reacts to them (proportional growth versus a pull back to a level). Exercise 2 sends the number of trials to infinity while keeping the expected counts fixed, so that only λ survives in the limit. Exercise 3 knows only one or two moments and asks how much they alone say about the tails.</div>
+
+<!-- ======================================================================= -->
+<p class="part">Exercise 1 · Geometric Brownian motion and Ornstein–Uhlenbeck</p>
+<h2>1. From the previous simulation to Brownian motion</h2>
+<p>In HW10 time was cut into slots of width dt, and in each slot an independent random increment was added: 1 with probability λ·dt, 0 otherwise. That loop is the template of every simulation on this page. Two changes turn it into a simulator of continuous processes:</p>
+<ul>
+  <li><b>Gaussian increments instead of jumps.</b> Replace the Bernoulli(λ·dt) count by an increment ΔW of mean 0 and variance dt, either ΔW = √dt·Z with Z ~ N(0, 1), or ΔW = ±√dt with probability ½ each, which is the Rademacher random walk of HW4 rescaled. Summing them gives W<sub>t</sub>. For the random walk, the CLT (HW4) gives W<sub>t</sub> ≈ N(0, t) when dt is small, and Donsker's theorem says the whole path converges to <b>Brownian motion</b>: W<sub>0</sub> = 0, continuous paths, independent increments, W<sub>t+h</sub> − W<sub>t</sub> ~ N(0, h). It is the continuous counterpart of the Poisson process: independent stationary increments, but Gaussian instead of counting.</li>
+  <li><b>An increment that depends on where the process is.</b> Instead of adding the same kind of shock every time, update X<sub>t+dt</sub> = X<sub>t</sub> + a(X<sub>t</sub>)·dt + b(X<sub>t</sub>)·ΔW. This is the <b>Euler–Maruyama scheme</b> for the stochastic differential equation dX = a(X)dt + b(X)dW: a(x) is the drift (the deterministic tendency), b(x) the volatility (how strongly shocks are felt).</li>
+</ul>
+
+<div class="def"><b>Geometric Brownian motion (GBM).</b> <span class="mono">dS<sub>t</sub> = μ S<sub>t</sub> dt + σ S<sub>t</sub> dW<sub>t</sub></span>, S<sub>0</sub> &gt; 0. Drift and volatility are proportional to the current level: the <i>relative</i> change dS/S has mean μ·dt and standard deviation σ√dt. The standard model of a stock price (Black–Scholes), of anything that grows by percentages.<br>
+<b>Ornstein–Uhlenbeck (OU), mean-reverting.</b> <span class="mono">dX<sub>t</sub> = θ (m − X<sub>t</sub>) dt + σ dW<sub>t</sub></span>, θ &gt; 0. The drift is a spring pulling X toward the level m, harder the farther X is; the shocks have constant size. A model of velocities in physics (where it was born, 1930), interest rates (Vasicek), spreads between two related prices, server latency around its normal value, temperatures around a seasonal mean.</div>
+
+<h2>2. The exact solutions, with proofs</h2>
+<p>Ordinary calculus is not enough, because (ΔW)² has mean dt: it is of the same order as dt, not negligible like (dt)². The rule that replaces the chain rule is Itô's formula: for a smooth f,</p>
+<div class="formula"><b>d f(X<sub>t</sub>) = f′(X<sub>t</sub>) dX<sub>t</sub> + ½ f″(X<sub>t</sub>) b(X<sub>t</sub>)² dt</b>          (Taylor to second order, with (dW)² = dt, dt·dW = (dt)² = 0)</div>
+<p>The extra term ½f″b²dt is the whole difference between stochastic and ordinary calculus. Its origin is visible in the simulation: Σ(ΔW)² over [0, t] has mean t and variance 2t·dt → 0, so it converges to t, not to 0 (quadratic variation).</p>
+
+<h3>2.1 GBM is the exponential of a Brownian motion with drift</h3>
+<div class="proof"><b>Theorem 1.</b> S<sub>t</sub> = S<sub>0</sub> exp((μ − σ²/2) t + σ W<sub>t</sub>). Hence ln S<sub>t</sub> ~ N(ln S<sub>0</sub> + (μ − σ²/2)t, σ²t), S<sub>t</sub> is lognormal, and
+<div class="formula">E[S<sub>t</sub>] = S<sub>0</sub> e<sup>μt</sup>        Var[S<sub>t</sub>] = S<sub>0</sub>² e<sup>2μt</sup>(e<sup>σ²t</sup> − 1)        median(S<sub>t</sub>) = S<sub>0</sub> e<sup>(μ − σ²/2)t</sup></div>
+<b>Proof.</b> Apply Itô's formula to f(s) = ln s, with f′ = 1/s, f″ = −1/s² and b(s) = σs:
+<div class="formula">d ln S<sub>t</sub> = (1/S<sub>t</sub>)(μS<sub>t</sub>dt + σS<sub>t</sub>dW<sub>t</sub>) − ½ (1/S<sub>t</sub>²) σ²S<sub>t</sub>² dt = (μ − σ²/2) dt + σ dW<sub>t</sub></div>
+The right side has constant coefficients, so integrating from 0 to t gives ln S<sub>t</sub> − ln S<sub>0</sub> = (μ − σ²/2)t + σW<sub>t</sub>. For the moments, if Y ~ N(a, v) then E[e<sup>Y</sup>] = e<sup>a + v/2</sup> (complete the square in the Gaussian integral). With a = ln S<sub>0</sub> + (μ − σ²/2)t and v = σ²t: E[S<sub>t</sub>] = S<sub>0</sub>e<sup>μt</sup>; with 2Y: E[S<sub>t</sub>²] = S<sub>0</sub>²e<sup>2μt + σ²t</sup>, and the variance follows. The median of e<sup>Y</sup> is e<sup>median(Y)</sup> = e<sup>a</sup>. <span class="qed">∎</span></div>
+<div class="proof"><b>Corollary (the mean is not the typical path).</b> If μ &lt; σ²/2, then E[S<sub>t</sub>] → ∞ when μ &gt; 0, and yet S<sub>t</sub> → 0 almost surely.<br>
+<b>Proof.</b> ln S<sub>t</sub>/t = ln S<sub>0</sub>/t + (μ − σ²/2) + σW<sub>t</sub>/t, and W<sub>t</sub>/t → 0 almost surely (strong law of large numbers for the i.i.d. increments W<sub>k</sub> − W<sub>k−1</sub>, plus a bound on the fluctuation within each unit interval). So ln S<sub>t</sub> → −∞. The mean is pushed up by rare, enormous paths: the lognormal is right-skewed, and E[S<sub>t</sub>] grows like e<sup>μt</sup> while the median falls like e<sup>(μ−σ²/2)t</sup>. <span class="qed">∎</span></div>
+<p>The term −σ²/2 is the "volatility drag": a +10% move followed by a −10% move leaves 0.99, not 1. In the simulation this shows up as the mean curve escaping above the bulk of the paths.</p>
+
+<h3>2.2 OU is a Gaussian process that forgets its start</h3>
+<div class="proof"><b>Theorem 2.</b> X<sub>t</sub> = m + (x<sub>0</sub> − m)e<sup>−θt</sup> + σ∫<sub>0</sub><sup>t</sup> e<sup>−θ(t−u)</sup> dW<sub>u</sub>. Hence X<sub>t</sub> is normal with
+<div class="formula">E[X<sub>t</sub>] = m + (x<sub>0</sub> − m)e<sup>−θt</sup>        Var[X<sub>t</sub>] = σ²(1 − e<sup>−2θt</sup>)/(2θ)  →  σ²/(2θ)        Cov(X<sub>t</sub>, X<sub>t+h</sub>) = e<sup>−θh</sup> Var[X<sub>t</sub>]</div>
+<b>Proof.</b> Multiply by the integrating factor e<sup>θt</sup>. Since f(t, x) = e<sup>θt</sup>x is linear in x, Itô's correction vanishes and the product rule is the ordinary one:
+<div class="formula">d(e<sup>θt</sup>X<sub>t</sub>) = θe<sup>θt</sup>X<sub>t</sub>dt + e<sup>θt</sup>dX<sub>t</sub> = θe<sup>θt</sup>X<sub>t</sub>dt + e<sup>θt</sup>(θm − θX<sub>t</sub>)dt + e<sup>θt</sup>σdW<sub>t</sub> = θm e<sup>θt</sup>dt + σe<sup>θt</sup>dW<sub>t</sub></div>
+Integrating from 0 to t: e<sup>θt</sup>X<sub>t</sub> − x<sub>0</sub> = m(e<sup>θt</sup> − 1) + σ∫<sub>0</sub><sup>t</sup>e<sup>θu</sup>dW<sub>u</sub>, and dividing by e<sup>θt</sup> gives the formula. The stochastic integral of a deterministic function g is a limit of Σg(u<sub>i</sub>)ΔW<sub>i</sub>, a sum of independent normals, so it is normal with mean 0 and variance ∫g(u)²du (Itô isometry: Var Σg(u<sub>i</sub>)ΔW<sub>i</sub> = Σg(u<sub>i</sub>)²Δu<sub>i</sub>). Here ∫<sub>0</sub><sup>t</sup>σ²e<sup>−2θ(t−u)</sup>du = σ²(1 − e<sup>−2θt</sup>)/(2θ). For the covariance, X<sub>t+h</sub> − E[X<sub>t+h</sub>] = e<sup>−θh</sup>(X<sub>t</sub> − E[X<sub>t</sub>]) + (an integral over (t, t + h], independent of X<sub>t</sub>). <span class="qed">∎</span></div>
+<ul>
+  <li><b>Stationary law.</b> As t → ∞, X<sub>t</sub> → N(m, σ²/(2θ)) in distribution, whatever x<sub>0</sub>: the balance between the spring (θ) and the shocks (σ²). Started from that law, the process stays in it.</li>
+  <li><b>Half-life.</b> The expected distance from m halves every ln 2/θ time units; the correlation between X<sub>t</sub> and X<sub>t+h</sub> decays like e<sup>−θh</sup>: OU has short memory.</li>
+  <li><b>Exact simulation = AR(1).</b> At step dt the solution reads X<sub>t+dt</sub> = m + φ(X<sub>t</sub> − m) + ε<sub>t</sub>, φ = e<sup>−θdt</sup>, ε<sub>t</sub> ~ N(0, σ²(1 − φ²)/(2θ)) independent. A mean-reverting process observed at regular times is an autoregression with |φ| &lt; 1; GBM, observed in logs, is a random walk with drift (φ = 1).</li>
+</ul>
+
+<h3>2.3 Exact vs Euler–Maruyama</h3>
+<p>The page can simulate either with the exact transitions (Theorems 1 and 2, no discretisation error at the grid points) or with plain Euler–Maruyama. Euler has two flaws for GBM: it can produce negative prices when σ√dt is not small (the factor 1 + μdt + σΔW can be negative), and its strong error E|S<sub>T</sub><sup>Euler</sup> − S<sub>T</sub>| shrinks only like √dt. For OU the noise is additive (b does not depend on x), and Euler's strong error shrinks like dt. §3.5 measures both orders on the same Brownian paths.</p>
+
+<h2>3. Simulation: the same shocks, two different reactions</h2>
+<div class="panel">
+  <div class="controls">
+    <fieldset><legend>GBM</legend>
+      <label>S₀ <input id="g-s0" type="number" value="100" min="0.01"></label>
+      <label>μ <input id="g-mu" type="number" value="0.08" step="0.01"></label>
+      <label>σ <input id="g-sig" type="number" value="0.3" step="0.05" min="0"></label>
+    </fieldset>
+    <fieldset><legend>Ornstein–Uhlenbeck</legend>
+      <label>x₀ <input id="o-x0" type="number" value="100"></label>
+      <label>m <input id="o-m" type="number" value="80"></label>
+      <label>θ <input id="o-th" type="number" value="1.5" step="0.1" min="0.01"></label>
+      <label>σ <input id="o-sig" type="number" value="20" step="1" min="0"></label>
+    </fieldset>
+  </div>
+  <div class="controls" style="margin-top:12px">
+    <label>Horizon T <input id="s-T" type="number" value="5" min="0.1" step="0.5"></label>
+    <label>Steps <select id="s-n"><option>50</option><option>200</option><option selected>500</option><option>2000</option></select></label>
+    <label>Paths M <select id="s-M"><option>500</option><option selected>2000</option><option>5000</option></select></label>
+    <label>Shocks <select id="s-noise"><option value="gauss" selected>Gaussian √dt·Z</option><option value="rw">random walk ±√dt (HW4)</option></select></label>
+    <label>Scheme <select id="s-sch"><option value="exact" selected>exact transitions</option><option value="euler">Euler–Maruyama</option></select></label>
+    <label>Seed <input id="s-seed" type="number" value="9"></label>
+    <button id="s-go">Simulate</button>
+  </div>
+  <p class="note" id="s-status" style="margin:10px 0 0"></p>
+</div>
+
+<h3>3.1 One shock sequence, three processes</h3>
+<p>The first path of each process below is driven by the <i>same</i> increments ΔW. Where the Brownian motion rises, both GBM and OU receive an upward push; what differs is what happens next.</p>
+<div class="three"><div id="one-w"></div><div id="one-s"></div><div id="one-x"></div></div>
+
+<h3>3.2 Fans of trajectories</h3>
+<div class="two"><div id="fan-s"></div><div id="fan-x"></div></div>
+<p class="note">Thin lines: 12 simulated paths. Shaded: the empirical 5%–95% band of all M paths at each time. Dashed: the theoretical 5%, 50% and 95% quantiles; solid dark line: the theoretical mean. For GBM the band fans out without limit and is asymmetric (the mean sits above the median); for OU the band stops widening after a time of order 1/θ and settles symmetrically around m.</p>
+<div class="tiles" id="s-tiles"></div>
+
+<h3>3.3 Mean and spread over time</h3>
+<div class="two"><div id="mv-s"></div><div id="mv-x"></div></div>
+
+<h3>3.4 The law at time T, and memory</h3>
+<div class="two"><div id="h-s"></div><div id="h-x"></div></div>
+<div class="two"><div id="h-ls"></div><div id="acf"></div></div>
+<p class="note" id="acf-note"></p>
+
+<h3>3.5 Euler–Maruyama: strong order ½ vs 1</h3>
+<div class="panel"><div class="controls"><button id="e-go">Measure the errors</button><span class="note" id="e-status"></span></div></div>
+<div class="two"><div id="e-plot"></div><div style="overflow-x:auto"><table class="nt" id="e-table"></table></div></div>
+<p class="note" id="e-note"></p>
+
+<h3>3.6 Side by side</h3>
+<div style="overflow-x:auto">
+<table>
+  <thead><tr><th></th><th>Geometric Brownian motion</th><th>Ornstein–Uhlenbeck</th></tr></thead>
+  <tbody>
+    <tr><td><b>Equation</b></td><td>dS = μS dt + σS dW</td><td>dX = θ(m − X) dt + σ dW</td></tr>
+    <tr><td><b>Shocks are</b></td><td>relative (proportional to S)</td><td>absolute (constant size)</td></tr>
+    <tr><td><b>State space</b></td><td>(0, ∞): never negative, never 0</td><td>ℝ: can cross any level</td></tr>
+    <tr><td><b>Law at t</b></td><td>lognormal, right-skewed</td><td>normal, symmetric</td></tr>
+    <tr><td><b>Mean</b></td><td>S₀e<sup>μt</sup>: exponential trend</td><td>m + (x₀ − m)e<sup>−θt</sup>: converges to m</td></tr>
+    <tr><td><b>Variance</b></td><td>S₀²e<sup>2μt</sup>(e<sup>σ²t</sup> − 1): grows without bound</td><td>σ²(1 − e<sup>−2θt</sup>)/(2θ): bounded by σ²/(2θ)</td></tr>
+    <tr><td><b>Long run</b></td><td>no stationary law; S<sub>t</sub> → 0 or ∞ a.s. depending on the sign of μ − σ²/2</td><td>stationary law N(m, σ²/(2θ))</td></tr>
+    <tr><td><b>Memory</b></td><td>corr(ln S<sub>t</sub>, ln S<sub>t+h</sub>) = √(t/(t + h)): the start is never forgotten</td><td>correlation e<sup>−θh</sup>: forgets with half-life ln 2/θ</td></tr>
+    <tr><td><b>Sampled at step dt</b></td><td>log: random walk with drift (unit root)</td><td>AR(1) with φ = e<sup>−θdt</sup> &lt; 1</td></tr>
+    <tr><td><b>Euler strong order</b></td><td>½ (multiplicative noise)</td><td>1 (additive noise)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<!-- ======================================================================= -->
+<p class="part">Exercise 2 · The Poisson limit of the multinomial</p>
+<h2>4. Setting</h2>
+<div class="def"><b>Multinomial with rare cells.</b> Run n independent trials. Each trial falls in cell i with probability p<sub>i</sub> = λ<sub>i</sub>/n (i = 1, …, k) and in a "nothing" cell 0 with the remaining probability 1 − Λ/n, Λ = λ<sub>1</sub> + … + λ<sub>k</sub>. The counts (N<sub>1</sub>, …, N<sub>k</sub>) of the first k cells (N<sub>0</sub> = n − ΣN<sub>i</sub> is determined) have the multinomial law
+<div class="formula">P(N<sub>1</sub> = n<sub>1</sub>, …, N<sub>k</sub> = n<sub>k</sub>) = n! / (n<sub>1</sub>! ⋯ n<sub>k</sub>! (n − s)!) · ∏<sub>i</sub> (λ<sub>i</sub>/n)<sup>n<sub>i</sub></sup> · (1 − Λ/n)<sup>n − s</sup>,       s = n<sub>1</sub> + … + n<sub>k</sub> ≤ n</div>
+Example: n hosts on a network, each, independently, during an hour, triggers an alert of type i with a tiny probability; λ<sub>i</sub> is the expected number of type-i alerts, and it stays fixed while the network grows. For k = 1 this is Binomial(n, λ/n), the law of rare events of HW10 §3.1.</div>
+
+<div class="proof"><b>Theorem 3.</b> For fixed λ<sub>1</sub>, …, λ<sub>k</sub> &gt; 0, as n → ∞,
+<div class="formula"><b>P(N<sub>1</sub> = n<sub>1</sub>, …, N<sub>k</sub> = n<sub>k</sub>)  →  ∏<sub>i=1</sub><sup>k</sup> e<sup>−λ<sub>i</sub></sup> λ<sub>i</sub><sup>n<sub>i</sub></sup> / n<sub>i</sub>!</b>       for every (n<sub>1</sub>, …, n<sub>k</sub>) ∈ ℕ<sup>k</sup></div>
+i.e. the counts converge in distribution (in fact in total variation) to <i>independent</i> Poisson variables with means λ<sub>1</sub>, …, λ<sub>k</sub>.<br>
+<b>Proof (probability mass function).</b> Fix (n<sub>1</sub>, …, n<sub>k</sub>) and s = Σn<sub>i</sub>; take n &gt; s. Regroup the multinomial probability into three factors:
+<div class="formula">P = [ n(n−1)⋯(n−s+1) / n<sup>s</sup> ] · [ (1 − Λ/n)<sup>n</sup> · (1 − Λ/n)<sup>−s</sup> ] · ∏<sub>i</sub> λ<sub>i</sub><sup>n<sub>i</sub></sup>/n<sub>i</sub>!</div>
+(the n<sup>s</sup> comes from ∏(λ<sub>i</sub>/n)<sup>n<sub>i</sub></sup>, and n!/(n − s)! = n(n−1)⋯(n−s+1)). The first bracket is ∏<sub>j&lt;s</sub>(1 − j/n), a product of a <i>fixed</i> number s of factors each → 1. In the second, (1 − Λ/n)<sup>n</sup> → e<sup>−Λ</sup> (since n·ln(1 − Λ/n) = −Λ + O(1/n)) and (1 − Λ/n)<sup>−s</sup> → 1. So the limit is e<sup>−Λ</sup>∏λ<sub>i</sub><sup>n<sub>i</sub></sup>/n<sub>i</sub>! = ∏e<sup>−λ<sub>i</sub></sup>λ<sub>i</sub><sup>n<sub>i</sub></sup>/n<sub>i</sub>!, using e<sup>−Λ</sup> = ∏e<sup>−λ<sub>i</sub></sup>. Pointwise convergence of probability mass functions on a countable set to another mass function implies Σ|p<sub>n</sub>(x) − p(x)| → 0 (Scheffé's lemma), i.e. convergence in total variation, and in particular in distribution. <span class="qed">∎</span></div>
+
+<div class="proof"><b>Second proof (generating functions).</b> One trial contributes the vector e<sub>i</sub> with probability λ<sub>i</sub>/n and 0 otherwise, so its probability generating function is E[∏z<sub>i</sub><sup>(trial)<sub>i</sub></sup>] = 1 − Λ/n + Σλ<sub>i</sub>z<sub>i</sub>/n = 1 + Σλ<sub>i</sub>(z<sub>i</sub> − 1)/n. The trials are independent, so
+<div class="formula">E[z<sub>1</sub><sup>N<sub>1</sub></sup> ⋯ z<sub>k</sub><sup>N<sub>k</sub></sup>] = (1 + Σ<sub>i</sub> λ<sub>i</sub>(z<sub>i</sub> − 1)/n)<sup>n</sup>  →  exp(Σ<sub>i</sub> λ<sub>i</sub>(z<sub>i</sub> − 1)) = <b>∏<sub>i</sub> e<sup>λ<sub>i</sub>(z<sub>i</sub> − 1)</sup></b></div>
+using (1 + x/n)<sup>n</sup> → e<sup>x</sup> (uniformly for |z<sub>i</sub>| ≤ 1). The limit is the product of the Poisson(λ<sub>i</sub>) generating functions: a product, hence independent components. Convergence of multivariate PGFs on [0, 1]<sup>k</sup> implies convergence of the laws on ℕ<sup>k</sup> (continuity theorem). <span class="qed">∎</span></div>
+
+<p><b>Independence appears only in the limit.</b> For every finite n the counts are dependent (they compete for the same n trials, ΣN<sub>i</sub> ≤ n). Exactly:</p>
+<div class="formula">E[N<sub>i</sub>] = λ<sub>i</sub>          Var[N<sub>i</sub>] = λ<sub>i</sub>(1 − λ<sub>i</sub>/n) → λ<sub>i</sub>          Cov(N<sub>i</sub>, N<sub>j</sub>) = −n p<sub>i</sub>p<sub>j</sub> = −λ<sub>i</sub>λ<sub>j</sub>/n → 0</div>
+<p>The negative correlation dies like 1/n. That is what makes the limit independent, and it is the multinomial root of the independent increments of the Poisson process: drop n points uniformly on [0, n/ρ] and count those in k fixed disjoint intervals of lengths ℓ<sub>i</sub>; the counts are multinomial with p<sub>i</sub> = ρℓ<sub>i</sub>/n, and Theorem 3 makes them independent Poisson(ρℓ<sub>i</sub>) as n → ∞.</p>
+
+<div class="proof"><b>Theorem 4 (rate, Le Cam's coupling).</b> d<sub>TV</sub>(Multinomial, ∏Poisson(λ<sub>i</sub>)) ≤ n·p(1 − e<sup>−p</sup>) ≤ <b>Λ²/n</b>, with p = Λ/n.<br>
+<b>Proof.</b> Compare one trial, the vector B = e<sub>i</sub> w.p. p<sub>i</sub> and 0 w.p. 1 − p, with a vector Y of independent Poisson(p<sub>i</sub>). The masses are: at 0, 1 − p vs e<sup>−p</sup>; at e<sub>i</sub>, p<sub>i</sub> vs p<sub>i</sub>e<sup>−p</sup>; elsewhere, 0 vs the rest, 1 − e<sup>−p</sup> − pe<sup>−p</sup>. Half the sum of the absolute differences is ½[(e<sup>−p</sup> − 1 + p) + p(1 − e<sup>−p</sup>) + (1 − e<sup>−p</sup> − pe<sup>−p</sup>)] = p(1 − e<sup>−p</sup>) ≤ p². Total variation is the smallest mismatch probability over couplings, so each B<sub>t</sub> can be coupled with a Y<sub>t</sub> with P(B<sub>t</sub> ≠ Y<sub>t</sub>) ≤ p², independently over the n trials. Then ΣB<sub>t</sub> is the multinomial vector, ΣY<sub>t</sub> is a vector of independent Poisson(np<sub>i</sub>) = Poisson(λ<sub>i</sub>) (sums of independent Poissons), and P(ΣB<sub>t</sub> ≠ ΣY<sub>t</sub>) ≤ ΣP(B<sub>t</sub> ≠ Y<sub>t</sub>) ≤ np² = Λ²/n. <span class="qed">∎</span></div>
+
+<h2>5. Checking it: simulation and exact distance</h2>
+<div class="panel"><div class="controls">
+  <label>λ₁ <input id="mu-1" type="number" value="1" min="0.01" step="0.5"></label>
+  <label>λ₂ <input id="mu-2" type="number" value="2" min="0.01" step="0.5"></label>
+  <label>λ₃ <input id="mu-3" type="number" value="0.5" min="0.01" step="0.5"></label>
+  <label>trials n <select id="mu-n"><option>5</option><option>10</option><option selected>20</option><option>100</option><option>1000</option><option>100000</option></select></label>
+  <label>Samples M <select id="mu-M"><option>5000</option><option selected>20000</option></select></label>
+  <label>Seed <input id="mu-seed" type="number" value="9"></label>
+  <button id="mu-go">Simulate</button>
+</div><p class="note" id="mu-status" style="margin:10px 0 0"></p></div>
+<div class="three" id="mu-hists"></div>
+<div class="tiles" id="mu-tiles"></div>
+<div class="two"><div id="tv-plot"></div><div style="overflow-x:auto"><table class="nt" id="tv-table"></table></div></div>
+<p class="note" id="tv-note"></p>
+
+<!-- ======================================================================= -->
+<p class="part">Exercise 3 · Markov's and Chebyshev's inequalities</p>
+<h2>6. Markov's inequality</h2>
+<div class="proof"><b>Theorem 5 (Markov).</b> If X ≥ 0 and a &gt; 0, then <b>P(X ≥ a) ≤ E[X]/a</b>.<br>
+<b>Proof (any law).</b> Compare two random variables pointwise: a·1{X ≥ a} ≤ X. Indeed, where X ≥ a the left side is a ≤ X, and where X &lt; a it is 0 ≤ X. Expectation is monotone, so a·P(X ≥ a) = E[a·1{X ≥ a}] ≤ E[X]. <span class="qed">∎</span><br>
+<b>Discrete version.</b> With values x<sub>j</sub> ≥ 0 and probabilities p<sub>j</sub>:
+<div class="formula">E[X] = Σ<sub>j</sub> x<sub>j</sub>p<sub>j</sub> ≥ Σ<sub>j: x<sub>j</sub> ≥ a</sub> x<sub>j</sub>p<sub>j</sub> ≥ Σ<sub>j: x<sub>j</sub> ≥ a</sub> a·p<sub>j</sub> = a·P(X ≥ a)</div>
+(drop the non-negative terms with x<sub>j</sub> &lt; a, then lower each remaining x<sub>j</sub> to a).<br>
+<b>Continuous version.</b> With a density f vanishing on (−∞, 0):
+<div class="formula">E[X] = ∫<sub>0</sub><sup>∞</sup> x f(x) dx ≥ ∫<sub>a</sub><sup>∞</sup> x f(x) dx ≥ ∫<sub>a</sub><sup>∞</sup> a f(x) dx = a·P(X ≥ a)</div>
+<b>A picture of it.</b> For X ≥ 0, E[X] = ∫<sub>0</sub><sup>∞</sup> P(X &gt; t) dt (the layer-cake formula: write X = ∫<sub>0</sub><sup>∞</sup>1{t &lt; X}dt and swap E and ∫, Tonelli). The survival curve t ↦ P(X &gt; t) is non-increasing, so on [0, a) it stays at least P(X ≥ a): the rectangle of width a and height P(X ≥ a) fits under it, and its area a·P(X ≥ a) is at most the total area E[X].</div>
+<ul>
+  <li><b>When is it an equality?</b> Exactly when a·1{X ≥ a} = X almost surely, i.e. X takes only the values 0 and a. The two-point law on {0, 4} with mean 1 hits the bound at a = 4: Markov cannot be improved using the mean alone.</li>
+  <li><b>Why X ≥ 0 matters.</b> Without it the inequality fails: X = −1 or 10 with mean 0 would "give" P(X ≥ 10) ≤ 0.</li>
+  <li><b>The general form.</b> For any non-decreasing φ ≥ 0 with φ(a) &gt; 0: P(X ≥ a) ≤ P(φ(X) ≥ φ(a)) ≤ E[φ(X)]/φ(a). With φ(x) = x<sup>r</sup> it uses higher moments (decay 1/a<sup>r</sup>); with φ(x) = e<sup>sx</sup>, optimised over s &gt; 0, it gives the <b>Chernoff bound</b> P(X ≥ a) ≤ inf<sub>s</sub> e<sup>−sa</sup>E[e<sup>sX</sup>], which decays exponentially for light-tailed laws. Chebyshev is the case φ(x) = x² applied to |X − μ|.</li>
+</ul>
+
+<h2>7. Chebyshev's inequality</h2>
+<div class="proof"><b>Theorem 6 (Chebyshev).</b> If E[X] = μ and Var[X] = σ² &lt; ∞, then for every ε &gt; 0
+<div class="formula"><b>P(|X − μ| ≥ ε) ≤ σ²/ε²</b>,         equivalently, with ε = kσ:   P(|X − μ| ≥ kσ) ≤ 1/k²</div>
+<b>Proof from Markov.</b> Y = (X − μ)² is non-negative with E[Y] = σ². The events {|X − μ| ≥ ε} and {Y ≥ ε²} are the same (squaring is increasing on [0, ∞)), so by Markov P(|X − μ| ≥ ε) = P(Y ≥ ε²) ≤ E[Y]/ε² = σ²/ε². <span class="qed">∎</span><br>
+<b>Direct proof, discrete.</b> σ² = Σ<sub>j</sub>(x<sub>j</sub> − μ)²p<sub>j</sub> ≥ Σ<sub>|x<sub>j</sub>−μ| ≥ ε</sub>(x<sub>j</sub> − μ)²p<sub>j</sub> ≥ ε²·Σ<sub>|x<sub>j</sub>−μ| ≥ ε</sub>p<sub>j</sub> = ε²P(|X − μ| ≥ ε).<br>
+<b>Direct proof, continuous.</b> σ² = ∫<sub>ℝ</sub>(x − μ)²f(x)dx ≥ ∫<sub>|x−μ| ≥ ε</sub>(x − μ)²f(x)dx ≥ ε²∫<sub>|x−μ| ≥ ε</sub>f(x)dx = ε²P(|X − μ| ≥ ε). The same three steps as Markov's: drop a non-negative part of the integral, then bound the integrand from below on what is left. <span class="qed">∎</span></div>
+<ul>
+  <li><b>Sharp.</b> For k ≥ 1, the three-point law P(X = ±kσ) = 1/(2k²), P(X = 0) = 1 − 1/k² has mean 0, variance σ², and P(|X| ≥ kσ) = 1/k² exactly. Using only μ and σ, nothing better is possible.</li>
+  <li><b>Conservative in practice.</b> For a normal law, P(|X − μ| ≥ 2σ) ≈ 4.6% against the bound 25%; at 3σ, 0.27% against 11.1%. The price of being distribution-free.</li>
+  <li><b>One-sided (Cantelli).</b> P(X − μ ≥ kσ) ≤ 1/(1 + k²). Proof: for any u ≥ 0, P(X − μ ≥ t) ≤ P((X − μ + u)² ≥ (t + u)²) ≤ (σ² + u²)/(t + u)² by Markov; the choice u = σ²/t minimises the right side and gives σ²/(σ² + t²).</li>
+  <li><b>The weak law of large numbers in one line.</b> For the mean X̄<sub>n</sub> of n i.i.d. variables, Var X̄<sub>n</sub> = σ²/n, so P(|X̄<sub>n</sub> − μ| ≥ ε) ≤ σ²/(nε²) → 0 (convergence in probability, HW8). It also sizes samples without any distributional assumption: n ≥ σ²/(δε²) guarantees error below ε with probability at least 1 − δ.</li>
+</ul>
+
+<h2>8. The bounds against exact tails</h2>
+<div class="panel"><div class="controls">
+  <label>Law <select id="i-law">
+    <option value="exp" selected>Exponential(1)</option><option value="unif">Uniform(0, 1)</option><option value="pois">Poisson(3)</option>
+    <option value="pareto">Pareto(α = 3), heavy tail</option><option value="norm">Normal(0, 1)</option>
+    <option value="two">Two-point {0, 4} (extremal for Markov)</option><option value="three">Three-point {−2, 0, 2} (extremal for Chebyshev)</option>
+  </select></label>
+  <label>Samples <select id="i-M"><option>2000</option><option selected>20000</option></select></label>
+  <label>Seed <input id="i-seed" type="number" value="9"></label>
+</div><p class="note" id="i-desc" style="margin:10px 0 0"></p></div>
+<div class="two"><div id="i-markov"></div><div id="i-cheb"></div></div>
+<div style="overflow-x:auto"><table class="nt" id="i-table"></table></div>
+<p class="note" id="i-note"></p>
+<h3>8.1 All the laws at once</h3>
+<div style="overflow-x:auto"><table class="nt" id="i-all"></table></div>
+
+<h2>9. Summary</h2>
+<div style="overflow-x:auto">
+<table>
+  <thead><tr><th></th><th>Statement</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td><b>GBM</b></td><td>S<sub>t</sub> = S₀exp((μ − σ²/2)t + σW<sub>t</sub>), lognormal, mean S₀e<sup>μt</sup></td><td>Itô's formula on ln S</td></tr>
+    <tr><td><b>Volatility drag</b></td><td>median S₀e<sup>(μ−σ²/2)t</sup>; S<sub>t</sub> → 0 a.s. if μ &lt; σ²/2</td><td>the −σ²/2 Itô correction; W<sub>t</sub>/t → 0</td></tr>
+    <tr><td><b>OU</b></td><td>normal, mean → m, variance → σ²/(2θ), correlation e<sup>−θh</sup></td><td>integrating factor e<sup>θt</sup>, Itô isometry</td></tr>
+    <tr><td><b>Euler–Maruyama</b></td><td>strong order ½ (GBM), 1 (OU)</td><td>multiplicative vs additive noise</td></tr>
+    <tr><td><b>Multinomial → Poisson</b></td><td>p<sub>i</sub> = λ<sub>i</sub>/n ⇒ (N<sub>1</sub>, …, N<sub>k</sub>) → independent Poisson(λ<sub>i</sub>)</td><td>pmf limit term by term; or PGF (1 + Σλ<sub>i</sub>(z<sub>i</sub>−1)/n)<sup>n</sup> → ∏e<sup>λ<sub>i</sub>(z<sub>i</sub>−1)</sup></td></tr>
+    <tr><td><b>Rate</b></td><td>d<sub>TV</sub> ≤ Λ²/n; covariances −λ<sub>i</sub>λ<sub>j</sub>/n</td><td>Le Cam's coupling, trial by trial</td></tr>
+    <tr><td><b>Markov</b></td><td>X ≥ 0: P(X ≥ a) ≤ E[X]/a, tight for {0, a}</td><td>a·1{X ≥ a} ≤ X</td></tr>
+    <tr><td><b>Chebyshev</b></td><td>P(|X − μ| ≥ kσ) ≤ 1/k², tight for a three-point law</td><td>Markov applied to (X − μ)²</td></tr>
+  </tbody>
+</table>
+</div>
+
+<footer><a href="../hw10/">← HW10</a> · <a href="../">All homework</a> · Seeded xoshiro128** simulations, everything computed client-side.</footer>
+</main>
+<script src="../hw4/sim.js"></script>
+<script src="../hw4/plot.js"></script>
+<script src="../hw7/indep.js"></script>
+<script src="../hw10/spec.js"></script>
+<script src="./proc.js"></script>
+<script src="./multi.js"></script>
+<script src="./ineq.js"></script>
+<script src="./page.js"></script>
+</body>
+</html>
